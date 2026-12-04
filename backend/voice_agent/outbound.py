@@ -1,6 +1,7 @@
 """Read-only, deterministic insurance opening; an operator click is not consent."""
 
 import json
+from datetime import date
 
 from langchain_core.messages import ToolMessage
 
@@ -72,14 +73,21 @@ def _customer_payload(value):
 
 
 async def prepare_outbound_customer():
-    """Select one actual uncontacted customer without tagging or creating a policy."""
+    """Select one uncontacted customer whose policy has not expired."""
     try:
         tools = await load_business_tools()
         query = next((tool for tool in tools if tool.name == "get_expiring_customers"), None)
         if query is None:
             raise OutboundUnavailable
-        arguments = {"days": 30, "only_uncontacted": True, "random_pick": False, "limit": 1}
+        arguments = {
+            "days": 30, "only_uncontacted": True, "random_pick": False,
+            "include_expired": False, "limit": 1,
+        }
         customer = _customer_payload(await query.ainvoke(arguments))
+        # During a mixed-version rollout an older upstream can ignore the
+        # filter. Reject an unverified expiry before speaking the opening.
+        if date.fromisoformat(customer["到期日期"]) < date.today():
+            raise OutboundUnavailable
         # Keep only this customer's data, never the entire contact list or credentials.
         facts, truncated = _trace_text({"客户": [customer], "数量": 1})
         if truncated:

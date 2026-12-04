@@ -1,6 +1,7 @@
 """Sales entry and customer facts at real production boundaries, all providers isolated."""
 
 import asyncio
+from datetime import date, timedelta
 import json
 from types import SimpleNamespace
 
@@ -13,7 +14,7 @@ from voice_agent import outbound
 
 
 CUSTOMER = {
-    "id": 101, "姓名": "隔离客户甲", "车型": "隔离车型", "到期日期": "2026-12-01",
+    "id": 101, "姓名": "隔离客户甲", "车型": "隔离车型", "到期日期": date.today().isoformat(),
     "车辆类别": "家用轿车", "座位数": 5,
 }
 OTHER_CUSTOMER = {"id": 102, "姓名": "不应选择的客户乙", "车型": "另一车型"}
@@ -61,7 +62,8 @@ async def test_opening_uses_one_real_selected_customer_and_only_the_readonly_too
     }))
     greeting, facts = await outbound.prepare_outbound_customer()
     assert calls == [("get_expiring_customers", {
-        "days": 30, "only_uncontacted": True, "random_pick": False, "limit": 1,
+        "days": 30, "only_uncontacted": True, "random_pick": False,
+        "include_expired": False, "limit": 1,
     })]
     assert greeting == f'您好，请问是{CUSTOMER["姓名"]}吗？'
     assert greeting.count(CUSTOMER["姓名"]) == 1
@@ -311,6 +313,13 @@ async def test_empty_error_and_malformed_customer_results_fail_closed(monkeypatc
         await outbound.prepare_outbound_customer()
     assert "isolated-private-provider-detail" not in str(failure.value)
     assert CUSTOMER["姓名"] not in str(failure.value)
+
+
+@pytest.mark.parametrize("expiry", [(date.today() - timedelta(days=1)).isoformat(), None, "invalid"])
+async def test_opening_rejects_an_expired_or_unverified_policy_from_mcp(monkeypatch, expiry):
+    business_catalog(monkeypatch, {"客户": [{**CUSTOMER, "到期日期": expiry}]})
+    with pytest.raises(outbound.OutboundUnavailable):
+        await outbound.prepare_outbound_customer()
 
 
 async def test_provider_exception_does_not_expose_private_details_or_make_up_customer(monkeypatch):

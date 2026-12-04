@@ -2,6 +2,7 @@
 import asyncio
 import json
 from copy import deepcopy
+from datetime import date
 from types import SimpleNamespace
 
 import pytest
@@ -47,7 +48,7 @@ def test_salutation_is_polite_and_does_not_guess_gender(customer, expected):
     ({'姓名': '  陈明  ', '性别': '男'}, '陈先生'),
 ])
 async def test_real_opening_speaks_selected_full_name_and_preserves_later_salutation(monkeypatch, identity, salutation):
-    customer = {'id': 101, **identity}
+    customer = {'id': 101, '到期日期': date.today().isoformat(), **identity}
     calls = business_catalog(monkeypatch, {'客户': [customer]})
     greeting, fact = await outbound.prepare_outbound_customer()
     name = identity['姓名'].strip()
@@ -67,7 +68,7 @@ async def test_real_opening_speaks_selected_full_name_and_preserves_later_saluta
 ])
 async def test_native_named_opening_subtitles_history_and_later_deep_task_share_identity(native, monkeypatch, identity, salutation):
     socket, instance, _, state = native
-    customer = {'id': 101, **identity}
+    customer = {'id': 101, '到期日期': date.today().isoformat(), **identity}
     calls = business_catalog(monkeypatch, {'客户': [customer]})
     await instance.start_outbound()
     await asyncio.wait_for(instance.response_task, 2)

@@ -1,5 +1,6 @@
 """Model boundaries keep final customer intent separate from delegated wording."""
 import json
+from datetime import date
 
 import pytest
 
@@ -46,7 +47,7 @@ async def test_opening_and_reconnect_share_complete_selected_tool_fact(native, m
     _, instance, _, state = native
     customer = {'id': 101, '姓名': '隔离客户甲', '车辆类别': '家用轿车', '座位数': 5,
                 '车型': '隔离车型', '年度保费(元)': 4200, '险种': '交强险+商业险',
-                '到期日期': '2026-12-18', '新车购置价(元)': 180000}
+                '到期日期': date.today().isoformat(), '新车购置价(元)': 180000}
 
     async def query(arguments):
         return {'客户': [customer], '数量': 1}
